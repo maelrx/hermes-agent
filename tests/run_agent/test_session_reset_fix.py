@@ -109,6 +109,19 @@ class TestResetSessionState:
         assert agent._user_turn_count == 0
         assert compressor._previous_summary is None
 
+    def test_reset_restores_context_window_after_temporary_step_down(self):
+        """Temporary runtime reductions must not survive into the next session."""
+        agent = _make_minimal_agent()
+        compressor = ContextCompressor(model="test", quiet_mode=True, config_context_length=200_000)
+        compressor.set_context_window(128_000, set_base=False)
+        agent.context_compressor = compressor
+
+        agent.reset_session_state()
+
+        assert compressor.base_context_length == 200_000
+        assert compressor.context_length == 200_000
+        assert compressor.threshold_tokens == 100_000
+
     def test_reset_without_compressor_does_not_raise(self):
         """reset_session_state() must not raise when context_compressor is None."""
         agent = _make_minimal_agent()

@@ -48,6 +48,7 @@ class ContextEngine(ABC):
     last_total_tokens: int = 0
     threshold_tokens: int = 0
     context_length: int = 0
+    base_context_length: int = 0
     compression_count: int = 0
 
     # -- Compaction parameters (read by run_agent.py for preflight) --------
@@ -123,6 +124,7 @@ class ContextEngine(ABC):
         self.last_completion_tokens = 0
         self.last_total_tokens = 0
         self.compression_count = 0
+        self.restore_base_context()
 
     # -- Optional: tools ---------------------------------------------------
 
@@ -166,6 +168,34 @@ class ContextEngine(ABC):
 
     # -- Optional: model switch support ------------------------------------
 
+    def _recompute_threshold_tokens(self, context_length: int) -> int:
+        """Compute threshold_tokens for a new effective context length."""
+        return int(context_length * self.threshold_percent)
+
+    def set_context_window(
+        self,
+        context_length: int,
+        *,
+        set_base: bool = False,
+    ) -> None:
+        """Set the effective context window, optionally replacing the base.
+
+        ``set_base`` should be True when the runtime itself changed
+        (initialization, model switch, fallback activation, restore from a
+        provider-confirmed limit). Temporary reductions for recovery should
+        leave the base untouched so /new and /reset can restore it.
+        """
+        if set_base or not getattr(self, "base_context_length", 0):
+            self.base_context_length = context_length
+        self.context_length = context_length
+        self.threshold_tokens = self._recompute_threshold_tokens(context_length)
+
+    def restore_base_context(self) -> None:
+        """Restore the engine's effective window back to the base context."""
+        base_context = getattr(self, "base_context_length", 0)
+        if base_context:
+            self.set_context_window(base_context, set_base=False)
+
     def update_model(
         self,
         model: str,
@@ -180,5 +210,4 @@ class ContextEngine(ABC):
         from threshold_percent. Override if your engine needs more
         (e.g. recalculate DAG budgets, switch summary models).
         """
-        self.context_length = context_length
-        self.threshold_tokens = int(context_length * self.threshold_percent)
+        self.set_context_window(context_length, set_base=True)

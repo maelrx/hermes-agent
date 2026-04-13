@@ -9104,28 +9104,22 @@ class AIAgent:
                         compressor = self.context_compressor
                         old_ctx = compressor.context_length
                         if old_ctx > _reduced_ctx:
-                            compressor.update_model(
-                                model=self.model,
-                                context_length=_reduced_ctx,
-                                base_url=self.base_url,
-                                api_key=getattr(self, "api_key", ""),
-                                provider=self.provider,
-                            )
-                            # Context probing flags — only set on built-in
-                            # compressor (plugin engines manage their own).
-                            if hasattr(compressor, "_context_probed"):
-                                compressor._context_probed = True
-                                # Don't persist — this is a subscription-tier
-                                # limitation, not a model capability.  If the
-                                # user later enables extra usage the 1M limit
-                                # should come back automatically.
-                                compressor._context_probe_persistable = False
-                            self._vprint(
-                                f"{self.log_prefix}⚠️  Anthropic long-context tier "
-                                f"requires extra usage — reducing context: "
-                                f"{old_ctx:,} → {_reduced_ctx:,} tokens",
-                                force=True,
-                            )
+                            compressor.set_context_window(_reduced_ctx, set_base=False)
+                        # Context probing flags — only set on built-in
+                        # compressor (plugin engines manage their own).
+                        if hasattr(compressor, "_context_probed"):
+                            compressor._context_probed = True
+                            # Don't persist — this is a subscription-tier
+                            # limitation, not a model capability.  If the
+                            # user later enables extra usage the 1M limit
+                            # should come back automatically.
+                            compressor._context_probe_persistable = False
+                        self._vprint(
+                            f"{self.log_prefix}⚠️  Anthropic long-context tier "
+                            f"requires extra usage — reducing context: "
+                            f"{old_ctx:,} → {_reduced_ctx:,} tokens",
+                            force=True,
+                        )
 
                         compression_attempts += 1
                         if compression_attempts <= max_compression_attempts:
@@ -9306,12 +9300,9 @@ class AIAgent:
                             new_ctx = get_next_probe_tier(old_ctx)
 
                         if new_ctx and new_ctx < old_ctx:
-                            compressor.update_model(
-                                model=self.model,
-                                context_length=new_ctx,
-                                base_url=self.base_url,
-                                api_key=getattr(self, "api_key", ""),
-                                provider=self.provider,
+                            compressor.set_context_window(
+                                new_ctx,
+                                set_base=bool(parsed_limit and parsed_limit == new_ctx),
                             )
                             # Context probing flags — only set on built-in
                             # compressor (plugin engines manage their own).

@@ -16,8 +16,8 @@ class StubEngine(ContextEngine):
     """Minimal engine that satisfies the ABC without doing real work."""
 
     def __init__(self, context_length=200000, threshold_pct=0.50):
-        self.context_length = context_length
-        self.threshold_tokens = int(context_length * threshold_pct)
+        self.threshold_percent = threshold_pct
+        self.set_context_window(context_length, set_base=True)
         self._compress_called = False
         self._tools_called = []
 
@@ -116,9 +116,12 @@ class TestDefaults:
         engine = StubEngine()
         engine.last_prompt_tokens = 999
         engine.compression_count = 3
+        engine.set_context_window(64_000, set_base=False)
         engine.on_session_reset()
         assert engine.last_prompt_tokens == 0
         assert engine.compression_count == 0
+        assert engine.context_length == 200_000
+        assert engine.threshold_tokens == 100_000
 
     def test_should_compress_preflight_default_false(self):
         engine = StubEngine()
@@ -188,6 +191,16 @@ class TestCompressorSessionReset:
         assert c._context_probed is False
         assert c._context_probe_persistable is False
         assert c._previous_summary is None
+
+    def test_reset_restores_base_context_window(self):
+        c = ContextCompressor(model="test", quiet_mode=True, config_context_length=200000)
+        c.set_context_window(128_000, set_base=False)
+
+        c.on_session_reset()
+
+        assert c.base_context_length == 200_000
+        assert c.context_length == 200_000
+        assert c.threshold_tokens == 100_000
 
 
 # ---------------------------------------------------------------------------

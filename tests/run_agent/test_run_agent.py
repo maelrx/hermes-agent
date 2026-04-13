@@ -2123,10 +2123,7 @@ class TestRunConversation:
         agent.provider = "minimax"
         agent.model = "MiniMax-M2.7-highspeed"
         agent.base_url = "https://api.minimax.io/anthropic"
-        agent.context_compressor.context_length = 204_800
-        agent.context_compressor.threshold_tokens = int(
-            agent.context_compressor.context_length * agent.context_compressor.threshold_percent
-        )
+        agent.context_compressor.set_context_window(204_800, set_base=True)
 
         err_400 = Exception(
             "HTTP 400: invalid params, context window exceeds limit (2013)"
@@ -2152,6 +2149,7 @@ class TestRunConversation:
             result = agent.run_conversation("hello", conversation_history=prefill)
 
         mock_compress.assert_called_once()
+        assert agent.context_compressor.base_context_length == 204_800
         assert agent.context_compressor.context_length == 204_800
         assert agent.context_compressor._context_probed is False
         assert result["final_response"] == "Recovered after compression"
@@ -2163,10 +2161,7 @@ class TestRunConversation:
         agent.provider = "openrouter"
         agent.model = "some/unknown-model"
         agent.base_url = "https://openrouter.ai/api/v1"
-        agent.context_compressor.context_length = 200_000
-        agent.context_compressor.threshold_tokens = int(
-            agent.context_compressor.context_length * agent.context_compressor.threshold_percent
-        )
+        agent.context_compressor.set_context_window(200_000, set_base=True)
 
         err_400 = Exception(
             "HTTP 400: invalid params, context window exceeds limit (2013)"
@@ -2192,6 +2187,7 @@ class TestRunConversation:
             result = agent.run_conversation("hello", conversation_history=prefill)
 
         mock_compress.assert_called_once()
+        assert agent.context_compressor.base_context_length == 200_000
         assert agent.context_compressor.context_length == 128_000
         assert result["final_response"] == "Recovered after compression"
         assert result["completed"] is True
